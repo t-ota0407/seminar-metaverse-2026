@@ -1,0 +1,537 @@
+/* ============================================================
+   リセット & 基本
+   ============================================================ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:          #09090f;
+  --star:        #c8d8ff;
+  --amber:       #e8a040;
+  --amber-dim:   #a06020;
+  --text-ai:     #f0d8a8;
+  --text-user:   #c09878;
+  --text-hint:   #7a6248;
+  --input-bg:    rgba(255,255,255,0.04);
+  --input-border:rgba(232,160,64,0.25);
+  --flame-core:  #fff5b0;
+  --flame-mid:   #ff9020;
+  --flame-outer: #cc2800;
+  --log-color:   #3a1800;
+  --glow-color:  rgba(220,120,20,0.22);
+}
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text-ai);
+  font-family: 'Noto Serif JP', serif;
+  font-weight: 300;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ============================================================
+   キャンバス（星・煙）
+   ============================================================ */
+#stars-canvas,
+#smoke-canvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#stars-canvas { z-index: 0; }
+#smoke-canvas { z-index: 1; opacity: 0.55; }
+
+/* ============================================================
+   シーン・レイアウト
+   ============================================================ */
+.scene {
+  position: fixed;
+  inset: 0;
+  bottom: 260px;           /* input-area の高さ + 焚火の高さ分 */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  z-index: 10;
+  pointer-events: none;
+}
+
+/* ============================================================
+   メッセージエリア
+   ============================================================ */
+.messages {
+  width: min(680px, 90vw);
+  max-height: 44vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  overflow: hidden;
+  padding: 0 12px 32px;
+  pointer-events: auto;
+  mask-image: linear-gradient(to bottom, transparent 0%, black 30%, black 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 30%, black 100%);
+}
+
+.message {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  animation: msg-appear 0.8s cubic-bezier(0.22,1,0.36,1) forwards;
+  opacity: 0;
+  transform: translateY(16px);
+}
+
+.message.fading {
+  animation: msg-fade 1.2s ease-out forwards;
+}
+
+@keyframes msg-appear {
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes msg-fade {
+  to { opacity: 0.18; transform: translateY(-8px); }
+}
+
+/* ユーザーの言葉 */
+.msg-user {
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  color: var(--text-user);
+  text-align: right;
+  width: 100%;
+  padding-right: 4px;
+}
+
+/* AIの返答 */
+.msg-ai {
+  font-size: 1.1rem;
+  line-height: 2;
+  letter-spacing: 0.06em;
+  color: var(--text-ai);
+  text-align: center;
+  text-shadow: 0 0 40px rgba(232,160,64,0.4);
+}
+
+/* カーソル点滅（タイプライター中） */
+.cursor {
+  display: inline-block;
+  width: 1px;
+  height: 1.1em;
+  background: var(--amber);
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  animation: blink 0.85s step-end infinite;
+}
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+/* 読み込み中の炎のゆらめき */
+.thinking-dots {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+}
+.thinking-dots span {
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: var(--amber-dim);
+  animation: dot-bounce 1.2s ease-in-out infinite;
+}
+.thinking-dots span:nth-child(2) { animation-delay: 0.2s; }
+.thinking-dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes dot-bounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30%            { transform: translateY(-6px); opacity: 1; }
+}
+
+/* ============================================================
+   焚火まわり
+   ============================================================ */
+.campfire-wrap {
+  position: fixed;
+  bottom: 128px;           /* input-area の高さ分 */
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 55;             /* スプラッシュ(z:50)より手前に常時表示 */
+  pointer-events: none;
+}
+
+/* 大きな暖かいグロー */
+.campfire-glow {
+  position: absolute;
+  bottom: 0;
+  width: 480px; height: 280px;
+  background: radial-gradient(ellipse at 50% 80%,
+    rgba(255,140,0,0.28) 0%,
+    rgba(200,80,0,0.12) 40%,
+    transparent 70%);
+  animation: glow-pulse 2.4s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+@keyframes glow-pulse {
+  from { opacity: 0.7; transform: scaleX(1); }
+  to   { opacity: 1;   transform: scaleX(1.06); }
+}
+
+/* 焚火本体 */
+.campfire {
+  position: relative;
+  width: 120px; height: 110px;
+}
+
+/* 丸太 */
+.logs { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; }
+
+.log {
+  position: absolute;
+  bottom: 0;
+  height: 14px;
+  border-radius: 50%;
+  background: linear-gradient(to bottom, #5a2e08, var(--log-color));
+}
+.log--left  { width: 70px; left: 2px;  transform: rotate(-22deg) translateY(4px); }
+.log--right { width: 70px; right: 2px; transform: rotate(22deg) translateY(4px); }
+.log--back  { width: 50px; left: 50%;  transform: translateX(-50%) translateY(8px); background: #2a1000; }
+
+/* 炎の共通スタイル */
+.flame {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform-origin: 50% 100%;
+  border-radius: 50% 50% 30% 30% / 60% 60% 40% 40%;
+  filter: blur(2px);
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+
+.flame--outer-l {
+  width: 55px; height: 72px;
+  margin-left: -46px;
+  background: radial-gradient(ellipse at 50% 100%, #e05000 0%, transparent 75%);
+  animation: flicker-l 0.55s ease-in-out infinite alternate;
+  opacity: 0.65;
+  filter: blur(4px);
+}
+.flame--outer-r {
+  width: 55px; height: 72px;
+  margin-left: -8px;
+  background: radial-gradient(ellipse at 50% 100%, #e05000 0%, transparent 75%);
+  animation: flicker-r 0.6s ease-in-out infinite alternate;
+  opacity: 0.65;
+  filter: blur(4px);
+}
+.flame--mid {
+  width: 52px; height: 80px;
+  margin-left: -26px;
+  background: radial-gradient(ellipse at 50% 100%, #ff7800 0%, #cc2800 60%, transparent 90%);
+  animation: flicker-mid 0.38s ease-in-out infinite alternate;
+  opacity: 0.85;
+  filter: blur(3px);
+}
+.flame--core {
+  width: 36px; height: 62px;
+  margin-left: -18px;
+  background: radial-gradient(ellipse at 50% 100%, #ffcc00 0%, #ff6800 55%, transparent 88%);
+  animation: flicker-core 0.3s ease-in-out infinite alternate;
+  opacity: 0.95;
+  filter: blur(1.5px);
+}
+.flame--tip {
+  width: 18px; height: 36px;
+  margin-left: -9px;
+  background: radial-gradient(ellipse at 50% 100%, #ffffff 0%, #fff5a0 40%, transparent 85%);
+  animation: flicker-tip 0.22s ease-in-out infinite alternate;
+  filter: blur(0.5px);
+}
+
+@keyframes flicker-l {
+  from { transform: scaleX(1)    scaleY(1)    rotate(-8deg);  opacity: 0.55; }
+  to   { transform: scaleX(0.82) scaleY(1.12) rotate(-14deg); opacity: 0.7;  }
+}
+@keyframes flicker-r {
+  from { transform: scaleX(1)    scaleY(0.95) rotate(6deg);  opacity: 0.6; }
+  to   { transform: scaleX(0.88) scaleY(1.1)  rotate(12deg); opacity: 0.75; }
+}
+@keyframes flicker-mid {
+  from { transform: scaleX(1)    scaleY(1)    rotate(-4deg); }
+  to   { transform: scaleX(0.9)  scaleY(1.08) rotate(4deg);  }
+}
+@keyframes flicker-core {
+  from { transform: scaleX(1)    scaleY(1)    rotate(-3deg); }
+  to   { transform: scaleX(0.92) scaleY(1.1)  rotate(3deg);  }
+}
+@keyframes flicker-tip {
+  from { transform: scaleX(1)    scaleY(1)    rotate(-2deg); height: 34px; }
+  to   { transform: scaleX(0.88) scaleY(1.14) rotate(2deg);  height: 40px; }
+}
+
+/* 地面のグロー（灰のような表現） */
+.ground-glow {
+  width: 140px; height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(255,100,0,0.35) 0%, transparent 70%);
+  margin-top: -4px;
+  animation: glow-pulse 1.8s ease-in-out infinite alternate;
+}
+
+/* 飛び火（JSで動的に生成） */
+.ember {
+  position: fixed;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffbe0, #ff8800);
+  pointer-events: none;
+  z-index: 12;
+  animation: ember-rise linear forwards;
+  will-change: transform, opacity;
+}
+@keyframes ember-rise {
+  0%   { opacity: 1; transform: translate(0, 0) scale(1); }
+  100% { opacity: 0; transform: translate(var(--ex), var(--ey)) scale(0.2); }
+}
+
+/* ============================================================
+   入力エリア
+   ============================================================ */
+.input-area {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  z-index: 20;
+  padding: 16px 20px 22px;
+  background: linear-gradient(to top, rgba(9,9,15,0.95) 60%, transparent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.input-wrap {
+  width: min(640px, 90vw);
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  border: 1px solid var(--input-border);
+  border-radius: 14px;
+  background: var(--input-bg);
+  padding: 10px 14px;
+  transition: border-color 0.3s;
+}
+.input-wrap:focus-within {
+  border-color: rgba(232,160,64,0.55);
+}
+
+#user-input {
+  flex: 1;
+  background: none;
+  border: none;
+  outline: none;
+  resize: none;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 300;
+  color: var(--text-ai);
+  line-height: 1.6;
+  max-height: 120px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+#user-input::placeholder { color: var(--text-hint); }
+#user-input:disabled { opacity: 0.4; cursor: not-allowed; }
+
+#send-btn {
+  flex-shrink: 0;
+  width: 36px; height: 36px;
+  border: 1px solid var(--input-border);
+  border-radius: 50%;
+  background: none;
+  color: var(--amber);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.2s, opacity 0.2s;
+  padding: 0;
+}
+#send-btn:hover:not(:disabled) { background: rgba(232,160,64,0.12); }
+#send-btn:disabled { opacity: 0.25; cursor: not-allowed; }
+#send-btn svg { width: 16px; height: 16px; }
+
+.input-hint {
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  color: var(--text-hint);
+}
+
+/* ============================================================
+   コントロール（ミュート・リセット）
+   ============================================================ */
+.controls {
+  position: fixed;
+  top: 20px; right: 20px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ctrl-btn {
+  width: 36px; height: 36px;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 50%;
+  background: rgba(0,0,0,0.35);
+  color: rgba(255,255,255,0.35);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: color 0.2s, border-color 0.2s;
+  padding: 0;
+}
+.ctrl-btn:hover { color: rgba(255,255,255,0.7); border-color: rgba(255,255,255,0.2); }
+.ctrl-btn svg { width: 15px; height: 15px; }
+
+/* ============================================================
+   スプラッシュ画面
+   ============================================================ */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(9, 9, 15, 0.60);
+  transition: opacity 1.6s ease;
+}
+
+.splash.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.splash-content {
+  text-align: center;
+  max-width: 560px;
+  padding: 0 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
+.splash-line {
+  font-size: 1.05rem;
+  line-height: 2.0;
+  letter-spacing: 0.14em;
+  color: var(--text-ai);
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 1.6s ease, transform 1.6s ease;
+  margin-bottom: 28px;
+}
+
+/* 1行目（2050年）は少し大きく */
+.splash-line[data-index="0"] {
+  font-size: 1.28rem;
+  letter-spacing: 0.22em;
+  color: var(--amber);
+  margin-bottom: 40px;
+}
+
+/* 最終行（誘いかけ）は少し温かく細く */
+.splash-line[data-index="3"] {
+  font-size: 0.95rem;
+  color: rgba(240, 216, 168, 0.82);
+  letter-spacing: 0.10em;
+  margin-bottom: 52px;
+}
+
+.splash-line.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.enter-btn {
+  opacity: 0;
+  transition: opacity 1.6s ease, background 0.3s, color 0.3s;
+  background: none;
+  border: 1px solid rgba(232, 160, 64, 0.45);
+  color: rgba(232, 160, 64, 0.75);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 300;
+  letter-spacing: 0.35em;
+  padding: 13px 52px;
+  cursor: pointer;
+  border-radius: 1px;
+}
+
+.enter-btn.visible {
+  opacity: 1;
+}
+
+.enter-btn:hover {
+  background: rgba(232, 160, 64, 0.08);
+  color: rgba(232, 160, 64, 1);
+  border-color: rgba(232, 160, 64, 0.75);
+}
+
+/* メイン UI — スプラッシュ中は非表示 */
+.scene.ui-hidden,
+.input-area.ui-hidden,
+.controls.ui-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.4s ease;
+}
+
+/* ============================================================
+   他の人の会話（モック）
+   ============================================================ */
+.mock-conversation {
+  position: fixed;
+  z-index: 5;
+  max-width: 210px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 2s ease;
+}
+
+.mock-conversation.visible {
+  opacity: 1;
+}
+
+.mock-user-msg {
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  color: rgba(200, 165, 110, 0.82);
+  text-align: right;
+  margin-bottom: 8px;
+  font-style: italic;
+  line-height: 1.6;
+}
+
+.mock-ai-msg {
+  font-size: 0.76rem;
+  letter-spacing: 0.04em;
+  color: rgba(220, 185, 125, 0.70);
+  line-height: 1.8;
+  opacity: 0;
+  transition: opacity 1.2s ease 1s; /* ユーザー発言の後に少し遅れて表示 */
+}
+
+.mock-conversation.visible .mock-ai-msg {
+  opacity: 1;
+}
+
+/* ============================================================
+   スクロールバー非表示
+   ============================================================ */
+::-webkit-scrollbar { display: none; }
